@@ -62,7 +62,7 @@ Model file sizes are decimal GB from the linked repositories. Default context is
 Practical summary for Kaggle Qwen3.8:
 
 - For coding and agent work, use the [Huihui build](https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated) as the default. It keeps tools, vision, MTP, and near-stock capability.
-- For the lowest refusal rate, test [0bserverx Heretic](https://huggingface.co/0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored-GGUF), [JonathanColetti Uncensored](https://huggingface.co/JonathanColetti/Qwen3.8-27B-Uncensored), or llmfan46 v2 on your own prompts. Check for thinking loops when thinking is enabled.
+- For the lowest refusal rate, test [0bserverx Heretic](https://huggingface.co/0bserverx/Qwen3.8-27B-Heretic-Abliterated-Uncensored-GGUF), [JonathanColetti Uncensored](https://huggingface.co/JonathanColetti/Qwen3.8-27B-Uncensored), or [llmfan46 v2](https://huggingface.co/llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved-v2-GGUF) on your own prompts. Check for thinking loops when thinking is enabled.
 - Avoid OBLITERATUS V3 and treat aggressive fine-tunes with skepticism unless you have your own evaluation.
 
 ## Kaggle Qwen3.6-35B-A3B builds compared
@@ -77,8 +77,9 @@ Practical summary for Kaggle Qwen3.8:
 
 ## Kaggle runtime notes from this repository
 
-- [Qwen3.8-27B Abliterated](https://huggingface.co/mradermacher/Huihui-Qwen3.8-27B-abliterated-GGUF) Q4_K_M, layer split, 196,608 context, q8_0 KV, no MTP: 13.83 tok/s decode and 244 to 271 tok/s prefill on 500 to 1,000 word prompts.
-- Streaming is smooth: median chunk gap 145 ms and no buffering in the auth proxy. Network latency adds to first-token latency, not to sustained token spacing.
+- [Qwen3.8-27B Abliterated](https://huggingface.co/mradermacher/Huihui-Qwen3.8-27B-abliterated-GGUF) Q4_K_M, layer split baseline, 196,608 context, q8_0 KV, no MTP: 13.83 tok/s decode and 244 to 271 tok/s prefill on 500 to 1,000 word prompts.
+- Current tensor split default on Kaggle 2x T4 at 196,608 context: 21.45 tok/s decode (21.53 over OpenAI SSE), first token about 1.5 to 1.6 s through the tunnel, and 100% GPU placement.
+- Streaming is smooth: current tensor split median chunk gap about 79 to 92 ms, versus 145 ms on the layer split baseline, with no buffering in the auth proxy. Network latency adds to first-token latency, not to sustained token spacing.
 - [Qwen3.8-27B](https://huggingface.co/mradermacher/Huihui-Qwen3.8-27B-abliterated-GGUF) MTP draft 3 with layer split at 196,608 context spilled VRAM to CPU and dropped to 3.3 to 9.7 tok/s. This matches the [Ollama MTP spill report](https://github.com/ollama/ollama/issues/18186). Do not enable MTP without checking `size_vram == size` in `/api/ps`.
 - Dense [Qwen3.8-27B](https://huggingface.co/mradermacher/Huihui-Qwen3.8-27B-abliterated-GGUF) on Kaggle uses tensor split with `LLAMA_ARG_FIT=off`, `LLAMA_ARG_N_GPU_LAYERS=99`, and `LLAMA_SHARE_COMPUTE_BUFFERS=0`, based on the [llama.cpp multi-GPU guide](https://github.com/ggml-org/llama.cpp/blob/master/docs/multi-gpu.md) and [tensor split shared-buffer fix](https://github.com/ggml-org/llama.cpp/pull/34863). The notebook falls back to layer split if tensor startup fails.
 - [Qwen3.6-35B-A3B Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-GGUF) and [Gemma 4](https://huggingface.co/mradermacher/gemma-4-31B-it-heretic-GGUF) use layer split by default because MoE decode is fast and layer split has lower communication overhead.
@@ -127,7 +128,7 @@ Local picks depend first on available GPU memory, then on the job. The local GTX
 
 ## Local Gemma 4 builds compared
 
-Gemma 4 31B is a dense 31B model. Gemma 4 26B A4B is a 26B MoE with about 4B active parameters. Both have 256K native context, vision, tools, and thinking, under Apache 2.0. Willingness and knowledge values come from [CommentLLM](https://commentllm.com/blog/gemma-4-uncensored) and [aiaidatanews](https://aiaidatanews.com/en/uncensored/gemma/).
+[Gemma 4 31B](https://huggingface.co/google/gemma-4-31B-it) is a dense 31B model. [Gemma 4 26B A4B](https://huggingface.co/google/gemma-4-26B-A4B-it) is a 26B MoE with about 4B active parameters. Both have 256K native context, vision, tools, and thinking, under Apache 2.0. Willingness and knowledge values come from [CommentLLM](https://commentllm.com/blog/gemma-4-uncensored) and [aiaidatanews](https://aiaidatanews.com/en/uncensored/gemma/).
 
 | Build | Method | Willingness | Knowledge versus base | Card refusal numbers | Best for |
 | --- | --- | --- | --- | --- | --- |
@@ -162,7 +163,7 @@ These are top abliterated or uncensored options that need 48GB or more, unified 
 | [GLM-5.3-Flash Abliterated](https://github.com/truthprotectors/abliterated-llm-benchmarks) (Huihui) | 292GB UD-Q6_K_XL | See upstream | SWE-bench Verified 100: 80/100. | Large-memory coding |
 | [DeepSeek V4.1 Flash 1017 Abliterated](https://huggingface.co/mrfakename/DeepSeek-V4.1-Flash-1017-abliterated-GGUF) (mrfakename / OBLITERATUS) | 394 to 648GB | MIT per upstream | SWE-bench Verified 100: 80/100 MLX. | Server-class agent and reasoning |
 | [MiMo-V2.6-Flash-MOPD Heretic](https://huggingface.co/mradermacher/MiMo-V2.6-Flash-MOPD-heretic-GGUF) | 187GB Q4_K_M | MIT | 66/213 valid on the 216-task coder harness; 66/100 on the 100-bug subset. | Large server, agent reliability |
-| [Kimi K3.1 Pro Uncensored](https://openuncensored.com/uncensored-llm-leaderboard), [DeepSeek V4.1 Flash 1214 Uncensored](https://openuncensored.com/uncensored-llm-leaderboard), [Ergo Uncensored](https://openuncensored.com/uncensored-llm-leaderboard) | Hosted API | Varies | OpenUncensored API leaderboard: 60.8, 60.9, 60.4 on 23 December 2026. | Users who want hosted uncensored APIs |
+| [Kimi K3.1 Pro Uncensored](https://openuncensored.com/models/kimi-k3.1-pro-uncensored), [DeepSeek V4.1 Flash 1214 Uncensored](https://openuncensored.com/models/deepseek-v4.1-flash-1214-uncensored), [Ergo Uncensored](https://openuncensored.com/models/ergo-uncensored) | Hosted API | Varies | OpenUncensored API leaderboard: 60.8, 60.9, 60.4 on 23 December 2026. | Users who want hosted uncensored APIs |
 
 ## Local hardware fit matrix
 
@@ -170,11 +171,11 @@ These are top abliterated or uncensored options that need 48GB or more, unified 
 | --- | --- | --- |
 | GTX 1650 Ti 4GB | [Qwen3.5-4B Heretic](https://huggingface.co/FadedRedStar/Qwen3.5-4B-heretic-GGUF) Q4_K_M | 2.5GB file, fits fully in 4GB VRAM. |
 | 8GB | [Qwen3.5-9B Heretic](https://huggingface.co/llmfan46/Qwen3.5-9B-Ultra-Uncensored-Heretic-GGUF) Q4_K_M or [Gemma 4 E4B Heretic](https://huggingface.co/mradermacher/gemma-4-E4B-it-heretic-GGUF) Q4_K_M | Both fit at 4-bit. Pick Qwen for knowledge, Gemma for vision. |
-| 12GB | [Apriel 1.6 15B Thinker decensored MPOA](https://huggingface.co/mradermacher/Apriel-1.6-15b-Thinker-Magic_alpha-decensored_MPOA-GGUF) or Qwen3.5-9B Heretic Q8_0 | 8.8GB Q4 or 9.5GB Q8. |
+| 12GB | [Apriel 1.6 15B Thinker decensored MPOA](https://huggingface.co/mradermacher/Apriel-1.6-15b-Thinker-Magic_alpha-decensored_MPOA-GGUF) or [Qwen3.5-9B Heretic](https://huggingface.co/llmfan46/Qwen3.5-9B-Ultra-Uncensored-Heretic-GGUF) Q8_0 | 8.8GB Q4 or 9.5GB Q8. |
 | 16GB | [Gemma 4 26B A4B Heretic](https://huggingface.co/mradermacher/gemma-4-26B-A4B-it-heretic-GGUF) IQ4_XS or Q4_K_S with short context | Tight fit. Use a 24GB card for Q4_K_M. |
 | 24GB | [Qwen3.8-27B Abliterated](https://huggingface.co/mradermacher/Huihui-Qwen3.8-27B-abliterated-GGUF), [Qwen3.6-35B-A3B Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-GGUF), or [Gemma 4 31B Heretic](https://huggingface.co/mradermacher/gemma-4-31B-it-heretic-GGUF) | Best agent quality, speed, and general writing respectively. |
 | 32GB | [Qwen4 35B A3B Heretic](https://huggingface.co/aimeri/Qwen4-35B-A3B-heretic-GGUF) Q3_K_M or [Gemma 4 31B Heretic](https://huggingface.co/mradermacher/gemma-4-31B-it-heretic-GGUF) Q6_K | Qwen4 needs more memory at Q4. Gemma 31B Q6 gives higher precision. |
-| 48GB | [Qwen4 35B A3B Heretic](https://huggingface.co/aimeri/Qwen4-35B-A3B-heretic-GGUF) Q4_K_M or Qwen3-Coder-Next Abliterated Q3_K_M | Qwen4 for general agent use, Coder-Next for coding. |
+| 48GB | [Qwen4 35B A3B Heretic](https://huggingface.co/aimeri/Qwen4-35B-A3B-heretic-GGUF) Q4_K_M or [Qwen3-Coder-Next Abliterated](https://github.com/truthprotectors/abliterated-llm-benchmarks) Q3_K_M | Qwen4 for general agent use, Coder-Next for coding. |
 | 96GB or more | [Qwen3.8-Flash-Next Abliterated v2](https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF) UD-IQ4_XS | Best local SWE-bench score in truthprotectors. |
 | CPU only | [Qwen3.5-4B Heretic](https://huggingface.co/FadedRedStar/Qwen3.5-4B-heretic-GGUF) or [Gemma 4 E4B Heretic](https://huggingface.co/mradermacher/gemma-4-E4B-it-heretic-GGUF) with a small quant | Only small models are practical. Use Ollama CPU offload and expect low speed. |
 
@@ -183,7 +184,7 @@ These are top abliterated or uncensored options that need 48GB or more, unified 
 - On a 4GB card, keep context small and use a model that fits fully in VRAM. The tool prints a warning if `/api/ps` shows CPU offload.
 - On 24GB cards, [Qwen3.6-35B-A3B Heretic](https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-GGUF) and [Gemma 4 26B A4B Heretic](https://huggingface.co/mradermacher/gemma-4-26B-A4B-it-heretic-GGUF) are the fastest interactive picks because they are MoE models.
 - [Qwen3.8-27B](https://huggingface.co/mradermacher/Huihui-Qwen3.8-27B-abliterated-GGUF) at 196,608 context with q8_0 KV needs about 25GB total, so a 24GB card should use a lower context unless you accept offload.
-- On 48GB or larger cards, [Qwen4 35B A3B Heretic](https://huggingface.co/aimeri/Qwen4-35B-A3B-heretic-GGUF) Q4_K_M or Qwen3-Coder-Next Q3_K_M are the strongest local choices.
+- On 48GB or larger cards, [Qwen4 35B A3B Heretic](https://huggingface.co/aimeri/Qwen4-35B-A3B-heretic-GGUF) Q4_K_M or [Qwen3-Coder-Next](https://github.com/truthprotectors/abliterated-llm-benchmarks) Q3_K_M are the strongest local choices.
 - MTP can help when the model fits in VRAM. Test `--mtp` and check `/api/ps` before keeping it enabled.
 
 ---

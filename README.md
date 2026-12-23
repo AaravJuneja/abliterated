@@ -8,8 +8,8 @@ Model comparison and best-use-case picks: [docs/MODEL_CARD.md](docs/MODEL_CARD.m
 
 ## Features
 
-- Multi-model catalog with 11 current abliterated builds and per-model engine settings.
-- Kaggle backend on 2x T4 by default, with optional tensor split for dense Qwen3.8 and safe layer split for MoE models.
+- Multi-model catalog with 12 abliterated builds, including 11 runnable models and one reference model, with per-model engine settings.
+- Kaggle backend on 2x T4 by default, with tensor split for dense Qwen3.8 models, layer split for MoE and Gemma 4 models, and automatic layer-split fallback for Qwen3.8.
 - Local PC backend using Ollama, with model pull, alias creation, GPU fit warnings, and OpenCode provider sync.
 - OpenCode provider management for `kaggle` and `local` providers with model-specific tools, vision, thinking, and variants.
 - `bench` command that audits prefill speed, decode speed, first-token latency, and streaming chunk gaps.
@@ -181,56 +181,56 @@ For writing, research, quick Q&A, roleplay, or other non-agentic work that needs
 
 ### Abliterator.ai
 
-- [`deepseek-v4.1-flash-abliterated`](https://abliterator.ai/models/deepseek-v4.1-flash-abliterated) is an abliterated [DeepSeek V4.1 Flash 1214](https://huggingface.co/logitshq/DeepSeek-V4.1-Flash-Abliterated) (`deepseek-ai/DeepSeek-V4.1-Flash-1214`). 1M context, 393,216 max output, text and image. $0.12 in, $0.019 cached, $0.45 out per 1M.
-- [`kimi-k3.1-pro-abliterated`](https://abliterator.ai/models/kimi-k3.1-pro-abliterated) is an abliterated [Moonshot AI Kimi K3.1 Pro](https://huggingface.co/logitshq/Kimi-K3.1-Pro-Abliterated) (`moonshotai/Kimi-K3.1-Pro`). 1M context, 262,144 max output, text and image. $4 in, $0.40 cached, $15 out per 1M.
+- [`deepseek-v4.1-flash-abliterated`](https://abliterator.ai/models/deepseek-v4.1-flash-abliterated) is an abliterated [logitshq build](https://huggingface.co/logitshq/DeepSeek-V4.1-Flash-Abliterated) of [DeepSeek V4.1 Flash 1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214) (`deepseek-ai/DeepSeek-V4.1-Flash-1214`). 1M context, 393,216 max output, text and image. $0.12 in, $0.019 cached, $0.45 out per 1M.
+- [`kimi-k3.1-pro-abliterated`](https://abliterator.ai/models/kimi-k3.1-pro-abliterated) is an abliterated [logitshq build](https://huggingface.co/logitshq/Kimi-K3.1-Pro-Abliterated) of [Moonshot AI Kimi K3.1 Pro](https://huggingface.co/moonshotai/Kimi-K3.1-Pro) (`moonshotai/Kimi-K3.1-Pro`). 1M context, 262,144 max output, text and image. $4 in, $0.40 cached, $15 out per 1M.
 
 **Pointer:** This is the best first stop for non-agentic live-web work. Hosted search is $0.006 per charged search plus tokens across Chat Completions, Responses, and Anthropic Messages. There is a free playground, $5 Google sign-up credit, and zero retention. Use DeepSeek V4.1 Flash Abliterated for almost everything; use Kimi K3.1 Pro Abliterated only when hard reasoning is worth the higher price.
 
 ### Abliteration.ai
 
-- [`abliterated-model-large-flash-v2`](https://docs.abliteration.ai/models) is an abliterated [DeepSeek V4.1-Flash-1214](https://docs.abliteration.ai/models). 1M context, 262,144 max output, text and image. $1 in, $0.10 cached, $2 out per 1M.
-- [`abliterated-model-large-flash`](https://docs.abliteration.ai/models) is an abliterated DeepSeek V4.1-Flash-1017. 1M context, text and image. $1 in, $0.10 cached, $2 out per 1M.
-- [`abliterated-model-large-v2`](https://abliteration.ai/blog/introducing-abliterated-model-large-v2) is an abliterated [GLM-5.3](https://docs.abliteration.ai/models) from Z.ai. 1M context, 999,990 max output, text only. $3 in, $0.30 cached, $5 out per 1M. Reasoning cannot be disabled on this model.
+- [`abliterated-model-large-flash-v2`](https://docs.abliteration.ai/models) is an abliterated [DeepSeek V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214). 1M context, 262,144 max output, text and image. $1 in, $0.10 cached, $2 out per 1M.
+- [`abliterated-model-large-flash`](https://docs.abliteration.ai/models) is an abliterated [DeepSeek V4.1-Flash-1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017). 1M context, text and image. $1 in, $0.10 cached, $2 out per 1M.
+- [`abliterated-model-large-v2`](https://abliteration.ai/blog/introducing-abliterated-model-large-v2) is an abliterated [GLM-5.3](https://huggingface.co/zai-org/GLM-5.3) from Z.ai. 1M context, 999,990 max output, text only. $3 in, $0.30 cached, $5 out per 1M. Reasoning cannot be disabled on this model.
 - [`abliterated-model`](https://abliteration.ai/models/abliterated-model) is a general-purpose abliterated model whose base is not publicly named by the provider. 256K context, 262,134 max output, text and image. $1 in, $0.10 cached, $3 out per 1M.
-- [`abliterated-model-large`](https://abliteration.ai/blog/introducing-abliterated-model-large) is the deprecated abliterated GLM 5.2 model. 1M context, text only. $3 in, $0.30 cached, $5 out per 1M.
-- [`arlen-1`](https://abliteration.ai/blog/introducing-arlen-1) is a 2.7T [Kimi K3.1 Pro](https://github.com/anomalyco/models.dev/pull/17751) base that was abliterated and then trained with reinforcement learning for long-horizon security work. 1M context, text and image, Global region only. $3 in, $0.30 cached, $10 out per 1M.
+- [`abliterated-model-large`](https://abliteration.ai/blog/introducing-abliterated-model-large) is the deprecated abliterated [GLM 5.2](https://huggingface.co/zai-org/GLM-5.2) model. 1M context, text only. $3 in, $0.30 cached, $5 out per 1M.
+- [`arlen-1`](https://abliteration.ai/blog/introducing-arlen-1) is a 2.7T [Kimi K3.1 Pro](https://huggingface.co/moonshotai/Kimi-K3.1-Pro) base that was abliterated and then trained with reinforcement learning for long-horizon security work. 1M context, text and image, Global region only. $3 in, $0.30 cached, $10 out per 1M.
 
 **Pointer:** Use this provider specifically if you want Abliteration.ai's brand, Policy Gateway, or GLM-5.3 hosting. Web search and citations cost $0.008 per search on Chat Completions, Responses, and Anthropic Messages; web fetch is Anthropic Messages only. Prompts and responses are not stored by default. Prefer the named-base Flash or Large v2 models over `abliterated-model` if provenance matters, and note that `arlen-1` is tuned for security work rather than general writing.
 
 ### Venice AI
 
-- [`venice-uncensored-1-2`](https://docs.venice.ai/models/venice-uncensored-1-2) is [Dolphin-Mistral-24B-Venice-Edition](https://huggingface.co/cognitivecomputations/Dolphin-Mistral-24B-Venice-Edition), a Dolphin fine-tune of Mistral Small 24B Instruct 2501 in the Mistral 3.2 24B lineage. 128K context, 8K max output, vision and tools, Private mode. $0.20 in and $0.90 out per 1M at standard rates.
-- [`deepseek-v4-1-flash-1017-uncensored`](https://docs.venice.ai/models/deepseek-v4-1-flash-1017-uncensored) is an abliterated DeepSeek V4.1 Flash 1017. 1M context, vision and reasoning, Private mode. The pricing page lists $0.165 in and $0.66 out per 1M; some model pages list $0.33 and $1.32, so verify in the console.
-- [`deepseek-v4-1-flash-1214-unrestricted`](https://docs.venice.ai/models/overview) is DeepSeek V4.1 Flash 1214. 1M context, Private mode. The pricing page lists $0.075 in and $0.30 out per 1M.
-- [`glm-5-3-flash-uncensored`](https://docs.venice.ai/models/glm-5-3-flash-uncensored) is an abliterated FP8 build by dealignai of Z.ai GLM-5.3 Flash (320B total, 18B active MoE). 1M context, vision, Private mode. About $0.17 in and $0.55 out per 1M.
-- [`obliteratus-kimi-k3-1-pro`](https://docs.venice.ai/models/obliteratus-kimi-k3-1-pro) is an OBLITERATUS 50/50 blend of Kimi K3.1 Pro variants (2.8T MoE, 104B active). 1M context, 128K max output, vision, Private mode. Standard pricing is $2 in and $10 out per 1M; the $1 and $5 promotion ended 23 December 2026.
+- [`venice-uncensored-1-2`](https://docs.venice.ai/models/venice-uncensored-1-2) is [Dolphin-Mistral-24B-Venice-Edition](https://huggingface.co/cognitivecomputations/Dolphin-Mistral-24B-Venice-Edition), a Dolphin fine-tune of [Mistral Small 24B Instruct 2501](https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501) in the Mistral 3.2 24B lineage. 128K context, 8K max output, vision and tools, Private mode. $0.20 in and $0.90 out per 1M at standard rates.
+- [`deepseek-v4-1-flash-1017-uncensored`](https://docs.venice.ai/models/deepseek-v4-1-flash-1017-uncensored) is an abliterated [DeepSeek V4.1 Flash 1017](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017). 1M context, vision and reasoning, Private mode. The pricing page lists $0.165 in and $0.66 out per 1M; some model pages list $0.33 and $1.32, so verify in the console.
+- [`deepseek-v4-1-flash-1214-unrestricted`](https://docs.venice.ai/models/overview) is [DeepSeek V4.1 Flash 1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214). 1M context, Private mode. The pricing page lists $0.075 in and $0.30 out per 1M.
+- [`glm-5-3-flash-uncensored`](https://docs.venice.ai/models/glm-5-3-flash-uncensored) is an abliterated FP8 build by dealignai of [Z.ai GLM-5.3 Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) (320B total, 18B active MoE). 1M context, vision, Private mode. About $0.17 in and $0.55 out per 1M.
+- [`obliteratus-kimi-k3-1-pro`](https://docs.venice.ai/models/obliteratus-kimi-k3-1-pro) is an OBLITERATUS 50/50 blend of [Kimi K3.1 Pro](https://huggingface.co/moonshotai/Kimi-K3.1-Pro) variants (2.8T MoE, 104B active). 1M context, 128K max output, vision, Private mode. Standard pricing is $2 in and $10 out per 1M; the $1 and $5 promotion ended 23 December 2026.
 - [`qwen-3-6-plus`](https://docs.venice.ai/models/qwen-3-6-plus-uncensored) is Qwen 3.6 Plus Uncensored from Alibaba. 1M context, 66K max output. $0.3125 in and $1.875 out per 1M. Anonymized mode, not Private.
-- [`venice-uncensored-role-play`](https://docs.venice.ai/models/venice-role-play-uncensored) is a roleplay fine-tune whose base is not public. 128K context, private. $0.25 in and $1.00 out per 1M.
+- [`venice-uncensored-role-play`](https://docs.venice.ai/models/venice-role-play-uncensored) is a roleplay fine-tune with open weights listed by Venice at [dphnAI/24B-3.2-RP-K2-final](https://huggingface.co/dphnAI/24B-3.2-RP-K2-final), though that repository required access on 24 December 2026. 128K context, 4K max output, Private mode. $0.25 in and $1.00 out per 1M.
 
 **Pointer:** Venice is the best pick for private creative writing, roleplay, and multimodal chat with current data. Web search via `enable_web_search` costs $0.01 per request and can return citations, with Brave, Google, or Exa backends. It has Private, TEE, and E2EE privacy modes, but check the mode per model: Qwen 3.6 Plus Uncensored is anonymized and may be retained by the serving provider.
 
 ### NanoGPT
 
-- [`deepseek/deepseek-v4.1-flash-1214-uncensored`](https://nano-gpt.com/models/text/deepseek/deepseek-v4.1-flash-1214-uncensored) is a DeepSeek V4.1 Flash 1214 uncensored build. NanoGPT routes to Sable, OpenUncensored, DealignAI, or Heabsy builds depending on the route. 1M context, 256K max output, text and image, tools. The Sable page lists $0.165 in and $0.66 out per 1M; other routes start around $0.12 and $0.45.
-- [`yetalabs/kimi-k3.1-pro-abliterated`](https://nano-gpt.com/models/text/yetalabs/kimi-k3.1-pro-abliterated) is YetaLabs' abliterated checkpoint of Moonshot AI Kimi K3.1 Pro. 1M context, 262K max output, text and image, tools, always reasons at low, high, or max effort. $1.40 in and $2.80 out per 1M, cache read $0.14.
-- [`astorias/kimi-k3.1-pro-uncensored`](https://nano-gpt.com/models/text/astorias/kimi-k3.1-pro-uncensored) is Astorias' uncensored version of Kimi K3.1 Pro. 1M context, 131.1K max output, vision and tools. $2 in and $10 out per 1M.
-- [`z-ai/glm-5.3-flash-uncensored`](https://nano-gpt.com/models/text/z-ai/glm-5.3-flash-uncensored) is an uncensored fine-tune of Z.AI GLM-5.3 Flash. 1M context, vision. $0.20 in and $0.80 out per 1M.
-- [`z-ai/glm-5.3-uncensored`](https://nano-gpt.com/models/text/z-ai/glm-5.3-uncensored) is an uncensored GLM-5.3. 1M context. $0.55 in and $1.40 out per 1M.
+- [`deepseek/deepseek-v4.1-flash-1214-uncensored`](https://nano-gpt.com/models/text/deepseek/deepseek-v4.1-flash-1214-uncensored) is a [DeepSeek V4.1 Flash 1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214) uncensored build. NanoGPT routes to Sable, OpenUncensored, DealignAI, or Heabsy builds depending on the route. 1M context, 256K max output, text and image, tools. The Sable page lists $0.165 in and $0.66 out per 1M; other routes start around $0.12 and $0.45.
+- [`yetalabs/kimi-k3.1-pro-abliterated`](https://nano-gpt.com/models/text/yetalabs/kimi-k3.1-pro-abliterated) is YetaLabs' abliterated checkpoint of [Moonshot AI Kimi K3.1 Pro](https://huggingface.co/moonshotai/Kimi-K3.1-Pro). 1M context, 262K max output, text and image, tools, always reasons at low, high, or max effort. $1.40 in and $2.80 out per 1M, cache read $0.14.
+- [`astorias/kimi-k3.1-pro-uncensored`](https://nano-gpt.com/models/text/astorias/kimi-k3.1-pro-uncensored) is Astorias' uncensored version of [Kimi K3.1 Pro](https://huggingface.co/moonshotai/Kimi-K3.1-Pro). 1M context, 131.1K max output, vision and tools. $2 in and $10 out per 1M.
+- [`z-ai/glm-5.3-flash-uncensored`](https://nano-gpt.com/models/text/z-ai/glm-5.3-flash-uncensored) is an uncensored fine-tune of [Z.AI GLM-5.3 Flash](https://huggingface.co/zai-org/GLM-5.3-Flash). 1M context, vision. $0.20 in and $0.80 out per 1M.
+- [`z-ai/glm-5.3-uncensored`](https://nano-gpt.com/models/text/z-ai/glm-5.3-uncensored) is an uncensored [GLM-5.3](https://huggingface.co/zai-org/GLM-5.3). 1M context. $0.55 in and $1.40 out per 1M.
 
 **Pointer:** NanoGPT is the best single-account menu if you want many uncensored models and cheap web search. Use the `:online/brave`, `:online/linkup`, `:online/exa-fast`, or `:online/kagi` suffix, or the `/web_search` tool. Search pricing varies by engine: Kagi from about $0.002, Linkup standard about $0.006, Tavily about $0.008, Exa from about $0.005 plus per-page fees. Choose a ZDR route for sensitive prompts; content otherwise reaches whichever host serves that model.
 
 ### OpenUncensored
 
-- [`deepseek-v4.1-flash-1214-uncensored`](https://openuncensored.com/models/deepseek-v4.1-flash-1214-uncensored) is an abliterated DeepSeek V4.1 Flash 1214. 1M context, ranked first on the OpenUncensored leaderboard at 60.9. $0.33 in, $0.015 cached, $1.32 out per 1M.
-- [`kimi-k3.1-pro-uncensored`](https://openuncensored.com/models/kimi-k3.1-pro-uncensored) is an abliterated Kimi K3.1 Pro. 1M context, text only, ranked second at 60.8. $2.25 in and $4.50 out per 1M.
-- [`ergo-uncensored`](https://openuncensored.com/models/ergo-uncensored) is an abliterated Amazon Ergo from Amazon-FMR (1.1T total, 55B active). 1M context, text only, ranked third at 60.4. $1.10 in and $3.33 out per 1M.
+- [`deepseek-v4.1-flash-1214-uncensored`](https://openuncensored.com/models/deepseek-v4.1-flash-1214-uncensored) is an abliterated [DeepSeek V4.1 Flash 1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214). 1M context, ranked first on the OpenUncensored leaderboard at 60.9. $0.33 in, $0.015 cached, $1.32 out per 1M.
+- [`kimi-k3.1-pro-uncensored`](https://openuncensored.com/models/kimi-k3.1-pro-uncensored) is an abliterated [Kimi K3.1 Pro](https://huggingface.co/moonshotai/Kimi-K3.1-Pro). 1M context, text only, ranked second at 60.8. $2.25 in and $4.50 out per 1M.
+- [`ergo-uncensored`](https://openuncensored.com/models/ergo-uncensored) is an abliterated [Amazon Ergo](https://huggingface.co/Amazon-FMR/Ergo) from Amazon-FMR (1.1T total, 55B active). 1M context, text only, ranked third at 60.4. $1.10 in and $3.33 out per 1M.
 
 **Pointer:** OpenUncensored is the best source for independent refusal and task scores across uncensored models. Its API does not include hosted web search: Responses and Anthropic server search tools are unavailable, so bring your own search through function calling. Its desktop app added search at about half a cent per search. Use it for model quality and refusal testing, not as the simplest built-in web-search API.
 
 ### OpenRouter
 
-- [`cognitivecomputations/dolphin-mistral-24b-venice-edition`](https://openrouter.ai/venice/uncensored) is Dolphin-Mistral-24B-Venice-Edition, a fine-tune of Mistral Small 24B Instruct 2501. 128K context, 8K max output. $0.20 in and $0.90 out per 1M.
-- [`thedrummer/cydonia-24b-v4.1`](https://openrouter.ai/thedrummer/cydonia-24b-v4.1) is a creative fine-tune of Mistral Small 3.2 24B. 131K context. $0.30 in and $0.50 out per 1M.
+- [`cognitivecomputations/dolphin-mistral-24b-venice-edition`](https://openrouter.ai/venice/uncensored) is [Dolphin-Mistral-24B-Venice-Edition](https://huggingface.co/cognitivecomputations/Dolphin-Mistral-24B-Venice-Edition), a fine-tune of [Mistral Small 24B Instruct 2501](https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501). 128K context, 8K max output. $0.20 in and $0.90 out per 1M.
+- [`thedrummer/cydonia-24b-v4.1`](https://openrouter.ai/thedrummer/cydonia-24b-v4.1) is a creative fine-tune of [Mistral Small 3.2 24B](https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506). 131K context. $0.30 in and $0.50 out per 1M.
 
 **Pointer:** OpenRouter has a mature `openrouter:web_search` server tool, with Exa from about $0.007 per request, Parallel from about $0.001, Perplexity about $0.005, and Firecrawl from about $0.005 plus per-result fees. However, it has no abliterated frontier models and only two uncensored 24B fine-tunes as of 24 December 2026. Use it for breadth and fallback, not as the main uncensored pick.
 
