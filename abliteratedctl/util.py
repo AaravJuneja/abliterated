@@ -1,0 +1,223 @@
+"""Shared configuration, state, and subprocess helpers."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+APP_NAME = "abliteratedctl"
+DEFAULT_MODEL = "qwen38-27b-abliterated"
+
+CONFIG_DIR = Path(os.environ.get("ABLITERATED_CONFIG_DIR", Path.home() / ".config" / APP_NAME))
+STATE_DIR = Path(os.environ.get("ABLITERATED_STATE_DIR", Path.home() / ".local" / "state" / APP_NAME))
+DATA_DIR = Path(os.environ.get("ABLITERATED_DATA_DIR", Path.home() / ".local" / "share" / APP_NAME))
+CONFIG_FILE = CONFIG_DIR / "config.json"
+STATE_FILE = STATE_DIR / "state.json"
+
+DEFAULT_CONFIG: dict[str, Any] = {
+    "default_backend": "kaggle",
+    "default_model": DEFAULT_MODEL,
+    "opencode": {
+        "config_file": "~/.config/opencode/opencode.json",
+        "kaggle_token_file": "~/.config/opencode/kaggle-token",
+        "kaggle_provider": "kaggle",
+        "local_provider": "local",
+    },
+    "kaggle": {
+        "slug": None,
+        "kernel_title": "Abliterated API",
+        "accelerator": "NvidiaTeslaT4",
+        "timeout_seconds": 21600,
+        "idle_limit_seconds": 1800,
+        "max_runtime_seconds": 21600,
+        "workdir": None,
+        "scheduler_timeout_seconds": 7200,
+    },
+    "local": {
+        "host": "127.0.0.1",
+        "port": 11435,
+        "ollama_bin": "ollama",
+        "models_dir": "~/.ollama/models",
+        "keep_alive": "-1",
+        "load_timeout_seconds": 1200,
+    },
+}
+
+
+def iso_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def expand_path(value: str | os.PathLike) -> Path:
+    return Path(os.path.expanduser(os.path.expandvars(str(value))))
+
+
+def deep_merge(base: dict, override: dict) -> dict:
+    out = dict(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = deep_merge(out[key], value)
+        else:
+            out[key] = value
+    return out
+
+
+def load_config() -> dict:
+    cfg = json.loads(json.dumps(DEFAULT_CONFIG))
+    if CONFIG_FILE.exists():
+        try:
+            cfg = deep_merge(cfg, json.loads(CONFIG_FILE.read_text()))
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"invalid config JSON at {CONFIG_FILE}: {exc}") from exc
+    env_backend = os.environ.get("ABLITERATED_BACKEND")
+    if env_backend:
+        cfg["default_backend"] = env_backend
+    env_model = os.environ.get("ABLITERATED_MODEL")
+    if env_model:
+        cfg["default_model"] = env_model
+    return cfg
+
+
+def save_config(cfg: dict) -> None:
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = CONFIG_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(cfg, indent=2) + "\n")
+    os.replace(tmp, CONFIG_FILE)
+
+
+def state_path() -> Path:
+    return STATE_FILE
+
+
+def load_state() -> dict:
+    path = STATE_FILE
+    if path.exists():
+        try:
+            state = json.loads(path.read_text())
+            if isinstance(state, dict):
+                return state
+        except json.JSONDecodeError:
+            pass
+    for candidate in (
+        Path.cwd() / ".qwen38ctl" / "state.json",
+        Path(__file__).resolve().parent.parent / ".qwen38ctl" / "state.json",
+    ):
+        if candidate.exists():
+            try:
+                state = json.loads(candidate.read_text())
+                if isinstance(state, dict):
+                    state.setdefault("backend", "kaggle")
+                    state.setdefault("model", DEFAULT_MODEL)
+                    return state
+            except json.JSONDecodeError:
+                pass
+    return {}
+
+
+def save_state(**updates: Any) -> dict:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    state = {}
+    if STATE_FILE.exists():
+        try:
+            state = json.loads(STATE_FILE.read_text())
+        except json.JSONDecodeError:
+            state = {}
+    state.update(updates)
+    state["updated_at"] = iso_now()
+    tmp = STATE_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=2) + "\n")
+    os.replace(tmp, STATE_FILE)
+    return state
+
+
+def run(cmd: list[str], *, timeout: float | None = None, check: bool = False, env: dict | None = None) -> subprocess.CompletedProcess:
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
+    if check and result.returncode != 0:
+        detail = (result.stdout + result.stderr).strip()
+        raise RuntimeError(f"{' '.join(cmd)} failed ({result.returncode}): {detail[-1200:]}")
+    return result
+
+
+def clean_subprocess_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    env = os.environ.copy()
+    if extra:
+        env.update(extra)
+    return env
+
+
+def find_kaggle_username() -> str | None:
+    for path in (Path.home() / ".kaggle" / "kaggle.json", Path("/root/.kaggle/kaggle.json")):
+        try:
+            data = json.loads(path.read_text())
+            username = data.get("username")
+            if username:
+                return str(username)
+        except Exception:
+            pass
+    try:
+        result = run(["kaggle", "config", "view"], timeout=20)
+        text = (result.stdout or "") + "\n" + (result.stderr or "")
+        match = re.search(r"^\s*-?\s*username\s*[:=]\s*(\S+)\s*$", text, re.M | re.I)
+        if match:
+            return match.group(1).strip("\"'")
+    except Exception:
+        pass
+    return None
+
+
+def repo_kernel_slug() -> str | None:
+    for candidate in (Path.cwd() / "kaggle" / "kernel-metadata.json", Path(__file__).resolve().parent.parent / "kaggle" / "kernel-metadata.json"):
+        try:
+            data = json.loads(candidate.read_text())
+            slug = data.get("id")
+            if slug:
+                return str(slug)
+        except Exception:
+            pass
+    return None
+
+
+def resolve_kaggle_slug(cfg: dict) -> str:
+    slug = (cfg.get("kaggle") or {}).get("slug") or os.environ.get("ABLITERATED_KAGGLE_SLUG")
+    if slug:
+        return str(slug)
+    slug = repo_kernel_slug()
+    if slug:
+        return slug
+    username = find_kaggle_username()
+    if not username:
+        raise RuntimeError(
+            "Could not determine Kaggle kernel slug. Set kaggle.slug in "
+            f"{CONFIG_FILE} or set ABLITERATED_KAGGLE_SLUG=user/kernel."
+        )
+    return f"{username}/qwen38-abliterated-api"
+
+
+def parse_slug(slug: str) -> tuple[str, str]:
+    if "/" not in slug:
+        raise ValueError(f"expected kaggle slug user/kernel, got {slug!r}")
+    author, kernel = slug.split("/", 1)
+    return author, kernel
+
+
+def provider_state_path() -> Path:
+    return STATE_FILE
+
+
+def command_exists(name: str) -> bool:
+    from shutil import which
+    return which(name) is not None
+
+
+def info(message: str) -> None:
+    print(message, flush=True)
+
+
+def warn(message: str) -> None:
+    print(message, file=sys.stderr, flush=True)

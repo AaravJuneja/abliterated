@@ -1,0 +1,28 @@
+{
+  "default_backend": "kaggle",
+  "default_model": "qwen38-27b-abliterated",
+  "opencode": {
+    "config_file": "~/.config/opencode/opencode.json",
+    "kaggle_token_file": "~/.config/opencode/kaggle-token",
+    "kaggle_provider": "kaggle",
+    "local_provider": "local"
+  },
+  "kaggle": {
+    "slug": null,
+    "kernel_title": "Abliterated API",
+    "accelerator": "NvidiaTeslaT4",
+    "timeout_seconds": 21600,
+    "idle_limit_seconds": 1800,
+    "max_runtime_seconds": 21600,
+    "workdir": null,
+    "scheduler_timeout_seconds": 7200
+  },
+  "local": {
+    "host": "127.0.0.1",
+    "port": 11435,
+    "ollama_bin": "ollama",
+    "models_dir": "~/.ollama/models",
+    "keep_alive": "-1",
+    "load_timeout_seconds": 1200
+  }
+}
