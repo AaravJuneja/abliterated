@@ -30,6 +30,10 @@ class CatalogTests(unittest.TestCase):
                 aliases.add(alias)
             for backend in model.get("backends") or []:
                 self.assertIn(backend, ("kaggle", "local", "reference"))
+            sources = model.get("sources") or []
+            self.assertTrue(sources, f"{model['key']} needs at least one source URL")
+            for source in sources:
+                self.assertTrue(str(source).startswith("https://"), f"{model['key']} has invalid source {source}")
 
     def test_default_model_exists(self):
         model = catalog.get_model(catalog.DEFAULT_MODEL)

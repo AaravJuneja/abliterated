@@ -216,7 +216,7 @@ def cmd_start(cfg: dict, args) -> int:
         return 1
     status = kaggle_status(slug)
     if is_active(status):
-        state = load_state()
+        state = load_state("kaggle")
         same = (
             state.get("backend") == "kaggle"
             and state.get("model") == model["key"]
@@ -300,7 +300,7 @@ def cmd_start(cfg: dict, args) -> int:
 
 def find_latest_ready_url(cfg: dict) -> str | None:
     candidates = []
-    state = load_state()
+    state = load_state("kaggle")
     if state.get("tunnel_url"):
         candidates.append(state["tunnel_url"])
     for path in (
@@ -354,7 +354,7 @@ def find_legacy_tunnel_url() -> str | None:
 
 
 def cmd_watch(cfg: dict, args) -> int:
-    state = load_state()
+    state = load_state("kaggle")
     wait_limit = getattr(args, "wait_limit", None) or int((cfg.get("kaggle") or {}).get("scheduler_timeout_seconds", 7200))
     try:
         slug = state.get("slug") or resolve_kaggle_slug(cfg)
@@ -373,7 +373,7 @@ def cmd_watch(cfg: dict, args) -> int:
         if status != last_status:
             print(f"[{int(time.time() - start)}s] {status}", flush=True)
             last_status = status
-            save_state(status=status)
+            save_state(backend="kaggle", status=status)
         if status == "RUNNING":
             if proc is None or proc.poll() is not None:
                 KERNEL_LOG.write_text("")
@@ -398,12 +398,12 @@ def cmd_watch(cfg: dict, args) -> int:
                 ready_url = ready[-1].group(1)
             if ready_url:
                 print("\n=== READY ===", flush=True)
-                state = load_state()
+                state = load_state("kaggle")
                 model_key = state.get("model") or cfg.get("default_model") or catalog.DEFAULT_MODEL
                 model = catalog.get_model(model_key)
                 context = int(state.get("context") or catalog.default_context_for(model))
                 alias = state.get("active_alias") or model["ollama_alias"]
-                save_state(tunnel_url=ready_url, ready=True, status="READY")
+                save_state(backend="kaggle", tunnel_url=ready_url, ready=True, status="READY")
                 configure_provider(
                     cfg,
                     backend="kaggle",
@@ -412,15 +412,15 @@ def cmd_watch(cfg: dict, args) -> int:
                     model_id=alias,
                     context=context,
                 )
-                save_state(provider_url=ready_url.rstrip("/") + "/v1")
+                save_state(backend="kaggle", provider_url=ready_url.rstrip("/") + "/v1")
                 break
             if "Traceback" in text:
                 print("\n=== TRACEBACK ===", flush=True)
-                save_state(status="ERROR", ready=False)
+                save_state(backend="kaggle", status="ERROR", ready=False)
                 break
         elif status in TERMINAL_STATUSES or (status and status.startswith("KernelWorkerStatus.") and status not in ACTIVE_STATUSES):
             print(f"terminal status: {status}", flush=True)
-            save_state(status=status, ready=False)
+            save_state(backend="kaggle", status=status, ready=False)
             break
         time.sleep(15)
     else:
@@ -434,7 +434,7 @@ def cmd_watch(cfg: dict, args) -> int:
 
 
 def cmd_status(cfg: dict, args) -> int:
-    state = load_state()
+    state = load_state("kaggle")
     backend = getattr(args, "backend", None) or state.get("backend") or cfg.get("default_backend", "kaggle")
     if backend != "kaggle":
         warn("status for local backend is handled by local backend")
@@ -467,7 +467,7 @@ def cmd_status(cfg: dict, args) -> int:
 
 
 def cmd_sync(cfg: dict, args) -> int:
-    state = load_state()
+    state = load_state("kaggle")
     url = getattr(args, "url", None) or state.get("tunnel_url") or find_legacy_tunnel_url() or find_latest_ready_url(cfg)
     if not url:
         warn("No tunnel URL found in state or kernel logs.")
@@ -514,7 +514,7 @@ def cmd_logs(cfg: dict, args) -> int:
             print("\n".join(content[-lines:]))
             return 0
     try:
-        slug = load_state().get("slug") or resolve_kaggle_slug(cfg)
+        slug = load_state("kaggle").get("slug") or resolve_kaggle_slug(cfg)
     except RuntimeError as exc:
         warn(str(exc))
         return 1
@@ -566,7 +566,7 @@ def close_brave_started_by_tool() -> None:
 
 def cancel_via_browser(cfg: dict, dry_run: bool = False) -> dict:
     try:
-        slug = load_state().get("slug") or resolve_kaggle_slug(cfg)
+        slug = load_state("kaggle").get("slug") or resolve_kaggle_slug(cfg)
     except RuntimeError as exc:
         return {"error": str(exc)}
     author, kernel_slug = parse_slug(slug)
@@ -649,7 +649,7 @@ def cancel_via_browser(cfg: dict, dry_run: bool = False) -> dict:
 
 def cmd_stop(cfg: dict, args) -> int:
     try:
-        slug = load_state().get("slug") or resolve_kaggle_slug(cfg)
+        slug = load_state("kaggle").get("slug") or resolve_kaggle_slug(cfg)
     except RuntimeError as exc:
         warn(str(exc))
         return 1

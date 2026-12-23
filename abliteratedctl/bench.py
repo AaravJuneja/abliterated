@@ -14,8 +14,9 @@ from .util import expand_path, load_state, warn
 
 
 def _endpoint(cfg: dict, args) -> tuple[str, dict[str, str], str]:
-    state = load_state()
-    backend = getattr(args, "backend", None) or state.get("backend") or cfg.get("default_backend", "kaggle")
+    initial = load_state()
+    backend = getattr(args, "backend", None) or initial.get("backend") or cfg.get("default_backend", "kaggle")
+    state = load_state(backend) if getattr(args, "backend", None) else initial
     model_key = getattr(args, "model", None) or state.get("model") or cfg.get("default_model") or catalog.DEFAULT_MODEL
     model = catalog.get_model(model_key)
     alias = state.get("active_alias") or model["ollama_alias"]

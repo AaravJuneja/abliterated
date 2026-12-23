@@ -34,7 +34,24 @@ sh("curl -fsSL https://opentunnel.xyz/install -o /kaggle/temp/opentunnel-install
 sh("OPENTUNNEL_INSTALL=/usr/local/bin sh /kaggle/temp/opentunnel-install.sh")
 print(subprocess.run(["/usr/local/bin/opentunnel", "--version"], capture_output=True, text=True).stdout, flush=True)
 
-sh(f"{sys.executable} -m pip install -q -U fastapi uvicorn httpx")
+uv_bin = shutil.which("uv")
+if not uv_bin:
+    for candidate in ("/root/.local/bin/uv", str(Path.home() / ".local/bin/uv")):
+        if Path(candidate).exists():
+            uv_bin = candidate
+            break
+if not uv_bin:
+    sh("curl -LsSf https://astral.sh/uv/install.sh | sh", check=False)
+    for candidate in ("/root/.local/bin/uv", str(Path.home() / ".local/bin/uv")):
+        if Path(candidate).exists():
+            uv_bin = candidate
+            break
+if uv_bin:
+    print("using uv:", uv_bin, flush=True)
+    sh(f"{uv_bin} pip install --system -q -U fastapi uvicorn httpx")
+else:
+    print("uv unavailable; falling back to pip", flush=True)
+    sh(f"{sys.executable} -m pip install -q -U fastapi uvicorn httpx")
 import fastapi, uvicorn, httpx
 from importlib.metadata import version as pkg_version
 print("package versions:", "fastapi", pkg_version("fastapi"), "uvicorn", pkg_version("uvicorn"), "httpx", pkg_version("httpx"), flush=True)

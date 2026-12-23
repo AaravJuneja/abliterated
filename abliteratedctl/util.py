@@ -95,7 +95,7 @@ def state_path() -> Path:
     return STATE_FILE
 
 
-def load_state() -> dict:
+def _read_raw_state() -> dict:
     path = STATE_FILE
     if path.exists():
         try:
@@ -120,20 +120,55 @@ def load_state() -> dict:
     return {}
 
 
-def save_state(**updates: Any) -> dict:
+def load_state(backend: str | None = None) -> dict:
+    state = _read_raw_state()
+    if not state:
+        return {}
+    nested = state.get("backends")
+    if isinstance(nested, dict):
+        active = backend or state.get("backend") or "kaggle"
+        merged = dict(state)
+        merged.update(nested.get(active) or {})
+        merged["backend"] = active
+        return merged
+    if backend and state.get("backend") and state["backend"] != backend:
+        return {"backend": backend}
+    return state
+
+
+def save_state(*, set_active: bool = True, **updates: Any) -> dict:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
-    state = {}
+    raw: dict[str, Any] = {}
     if STATE_FILE.exists():
         try:
-            state = json.loads(STATE_FILE.read_text())
+            raw = json.loads(STATE_FILE.read_text())
         except json.JSONDecodeError:
-            state = {}
-    state.update(updates)
-    state["updated_at"] = iso_now()
+            raw = {}
+    if not isinstance(raw.get("backends"), dict):
+        old_backend = raw.get("backend") or "kaggle"
+        old_entry = {k: v for k, v in raw.items() if k not in ("backend", "updated_at", "backends")}
+        raw = {"backend": old_backend, "backends": {old_backend: old_entry} if old_entry else {}}
+    backend = updates.get("backend")
+    if backend:
+        entry = dict(raw["backends"].get(backend) or {})
+        entry.update(updates)
+        raw["backends"][backend] = entry
+        if set_active:
+            raw["backend"] = backend
+        for key in list(raw.keys()):
+            if key not in ("backends", "backend", "updated_at"):
+                raw.pop(key, None)
+    else:
+        raw.update(updates)
+        active = raw.get("backend") or "kaggle"
+        entry = dict(raw["backends"].get(active) or {})
+        entry.update(updates)
+        raw["backends"][active] = entry
+    raw["updated_at"] = iso_now()
     tmp = STATE_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(state, indent=2) + "\n")
+    tmp.write_text(json.dumps(raw, indent=2) + "\n")
     os.replace(tmp, STATE_FILE)
-    return state
+    return load_state(backend or raw.get("backend"))
 
 
 def run(cmd: list[str], *, timeout: float | None = None, check: bool = False, env: dict | None = None) -> subprocess.CompletedProcess:

@@ -18,11 +18,13 @@ Model comparison and best-use-case picks: [docs/MODEL_CARD.md](docs/MODEL_CARD.m
 
 ## Install
 
-Requires Python 3.11 or newer.
+Requires Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
 
 ```sh
-python3 -m pip install --user .
+uv tool install .
 ```
+
+The Kaggle notebook setup also prefers `uv pip install --system` and falls back to pip only if uv cannot be installed.
 
 Other prerequisites depend on the backend:
 
@@ -169,8 +171,31 @@ Abliterated models answer more requests but can still refuse, loop, or produce h
 ## Development
 
 ```sh
-python3 -m unittest discover -s tests -v
+uv sync
+uv run python -m unittest discover -s tests -v
 ```
+
+## References for tool behavior
+
+These sources back the engine and provider choices used by `abliteratedctl`:
+
+- OpenTunnel architecture and latency: https://github.com/anomalyco/opentunnel/blob/master/docs/server.md and https://github.com/anomalyco/opentunnel/issues/114
+- OpenTunnel custom CA support: https://github.com/anomalyco/opentunnel/blob/master/crates/opentunnel/README.md
+- Ollama OpenAI compatibility and reasoning fields: https://docs.ollama.com/api/openai-compatibility
+- Ollama thinking controls and model levels: https://docs.ollama.com/capabilities/thinking
+- Ollama Modelfile parameters including `draft_num_predict`: https://docs.ollama.com/modelfile
+- Ollama MTP VRAM spill on long context: https://github.com/ollama/ollama/issues/18186
+- Ollama `LLAMA_ARG_FIT_TARGET` and layer spill: https://github.com/ollama/ollama/issues/20114
+- Ollama Qwen3.8 renderer defaults and model parameters: https://ollama.com/library/qwen3.8:27b and https://github.com/ollama/ollama/blob/main/model/renderers/renderer.go
+- Ollama Qwen3.6 renderer and parser mapping: https://github.com/ollama/ollama/pull/16398
+- Ollama Gemma 4 renderer and parser support: https://github.com/ollama/ollama/blob/main/model/renderers/gemma4.go and https://github.com/ollama/ollama/blob/main/model/parsers/gemma4.go
+- Ollama Qwen4 renderer and parser support: https://github.com/ollama/ollama/blob/main/model/renderers/qwen4.go
+- llama.cpp tensor split, fit mode, and quantized KV support: https://github.com/ggml-org/llama.cpp/blob/master/docs/multi-gpu.md and https://github.com/ggml-org/llama.cpp/pull/23792
+- llama.cpp tensor split with MTP shared compute buffer regression: https://github.com/ggml-org/llama.cpp/pull/34863 and https://github.com/ggml-org/llama.cpp/pull/35039
+- llama.cpp Qwen3.8 MTP tensor split performance: https://github.com/jimoto-no-llm/bench-of-us/blob/main/report/2026-09-26_084514_comparing_split_modes_and_quantizations_of_qwen3.8_27b_on_4x_tesla_t4.md
+- OpenCode model aliases and variants: https://opencode.ai/docs/models/
+- OpenCode session API: https://opencode.ai/docs/build/api and https://opencode.ai/v2/openapi.json
+- Model metrics and comparisons: see [docs/MODEL_CARD.md](docs/MODEL_CARD.md)
 
 ## License
 

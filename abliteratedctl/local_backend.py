@@ -371,19 +371,21 @@ def cmd_stop(cfg: dict, args) -> int:
     stop_local_server()
     if provider_base_url(cfg, "local"):
         remove_provider(cfg, "local")
-    save_state(backend="local", ready=False, tunnel_url=None, provider_url=None, local_pid=None)
+    save_state(backend="local", set_active=False, ready=False, tunnel_url=None, provider_url=None, local_pid=None)
+    if load_state("kaggle").get("slug"):
+        save_state(backend="kaggle", set_active=True)
     print("Local Ollama stopped.", flush=True)
     return 0
 
 
 def cmd_status(cfg: dict, args) -> int:
-    state = load_state()
+    state = load_state("local")
     backend = getattr(args, "backend", None) or state.get("backend") or cfg.get("default_backend", "kaggle")
     if backend != "local":
         warn("status for Kaggle backend is handled by Kaggle backend")
         return 1
     pid = read_pid()
-    base_url = provider_base_url(cfg, "local") or state.get("base_url") or local_base_url(cfg)
+    base_url = state.get("base_url") or local_base_url(cfg)
     code, body = http_json(base_url + "/api/version", timeout=5)
     print("Backend: local")
     print(f"Base URL: {base_url}")
@@ -392,7 +394,9 @@ def cmd_status(cfg: dict, args) -> int:
     print(f"Model: {state.get('model') or cfg.get('default_model') or catalog.DEFAULT_MODEL}")
     print(f"Context: {state.get('context') or 'default'}")
     print(f"MTP: {bool(state.get('use_mtp', False))}")
-    print(f"OpenCode provider '{cfg['opencode'].get('local_provider', 'local')}': configured at {base_url}")
+    local_provider_url = provider_base_url(cfg, "local")
+    provider_name = cfg["opencode"].get("local_provider", "local")
+    print(f"OpenCode provider '{provider_name}': {'configured at ' + local_provider_url if local_provider_url else 'not configured'}")
     if code == 200:
         pcode, ps = http_json(base_url + "/api/ps", timeout=10)
         if pcode == 200:
@@ -401,7 +405,7 @@ def cmd_status(cfg: dict, args) -> int:
 
 
 def cmd_sync(cfg: dict, args) -> int:
-    state = load_state()
+    state = load_state("local")
     model_key = getattr(args, "model", None) or state.get("model") or cfg.get("default_model") or catalog.DEFAULT_MODEL
     model = catalog.get_model(model_key)
     context = int(state.get("context") or catalog.default_context_for(model))
