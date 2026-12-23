@@ -40,12 +40,8 @@ def cmd_models(cfg: dict, args) -> int:
 
 def cmd_start(cfg: dict, args) -> int:
     backend = args.backend or cfg.get("default_backend", "kaggle")
-    if args.model:
-        args.model = args.model
-    elif hasattr(args, "model_positional") and args.model_positional:
+    if not args.model and getattr(args, "model_positional", None):
         args.model = args.model_positional
-    if getattr(args, "wait_limit", None) is None:
-        args.wait_limit = None
     if backend == "kaggle":
         return kaggle_backend.cmd_start(cfg, args)
     if backend == "local":

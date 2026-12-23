@@ -157,8 +157,13 @@ def ensure_watcher() -> int:
         print(f"Watcher already running (pid {pid}). Log: {WATCH_LOG}", flush=True)
         return pid
     log_handle = open(WATCH_LOG, "a")
+    child_env = os.environ.copy()
+    package_root = str(Path(__file__).resolve().parent.parent)
+    existing = child_env.get("PYTHONPATH")
+    child_env["PYTHONPATH"] = package_root + ((os.pathsep + existing) if existing else "")
     proc = subprocess.Popen(
         [sys.executable, "-m", "abliteratedctl", "_watch"],
+        env=child_env,
         stdin=subprocess.DEVNULL,
         stdout=log_handle,
         stderr=subprocess.STDOUT,

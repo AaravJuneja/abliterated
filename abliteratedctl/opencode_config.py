@@ -34,8 +34,8 @@ def configure_provider(
     os.chmod(tmp, path.stat().st_mode & 0o777)
     os.replace(tmp, path)
     print(f"Updated OpenCode provider '{provider_name}': {base_url}", flush=True)
-    if reload:
-        return reload_opencode()
+    if reload and not reload_opencode():
+        print("Warning: OpenCode did not reload; restart OpenCode if the catalog does not update.", flush=True)
     return True
 
 
@@ -55,7 +55,9 @@ def remove_provider(cfg: dict, backend: str) -> bool:
     os.chmod(tmp, path.stat().st_mode & 0o777)
     os.replace(tmp, path)
     print(f"Removed OpenCode provider '{provider_name}'.", flush=True)
-    return reload_opencode()
+    if not reload_opencode():
+        print("Warning: OpenCode did not reload; restart OpenCode if the catalog does not update.", flush=True)
+    return True
 
 
 def reload_opencode() -> bool:

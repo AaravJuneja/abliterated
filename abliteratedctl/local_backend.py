@@ -170,25 +170,27 @@ def pull_model(cfg: dict, model: dict, context: int) -> None:
     env = local_ollama_env(cfg, model, context)
     ollama_bin = (cfg.get("local") or {}).get("ollama_bin", "ollama")
     print(f"Pulling {model['ollama_ref']} ...", flush=True)
-    proc = subprocess.Popen(
-        [ollama_bin, "pull", model["ollama_ref"]],
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
-    last = ""
-    lines = []
-    assert proc.stdout is not None
-    for line in proc.stdout:
-        line = line.rstrip()
-        lines.append(line)
-        if line != last and ("success" in line.lower() or "pulling" in line.lower() or "verifying" in line.lower() or "writing" in line.lower()):
-            print(line[:240], flush=True)
-        last = line
-    rc = proc.wait()
-    if rc != 0:
-        raise RuntimeError("ollama pull failed: " + "\n".join(lines[-20:]))
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    log_path = STATE_DIR / "local_pull.log"
+    t0 = time.time()
+    with open(log_path, "w") as log_handle:
+        proc = subprocess.Popen(
+            [ollama_bin, "pull", model["ollama_ref"]],
+            env=env,
+            stdout=log_handle,
+            stderr=subprocess.STDOUT,
+        )
+        last_report = 0.0
+        while proc.poll() is None:
+            now = time.time()
+            if now - last_report >= 15:
+                print(f"pull running: {int(now - t0)}s", flush=True)
+                last_report = now
+            time.sleep(1)
+    if proc.returncode != 0:
+        tail = log_path.read_text(errors="ignore")[-2000:] if log_path.exists() else ""
+        raise RuntimeError(f"ollama pull failed: {tail}")
+    print(f"pull complete in {int(time.time() - t0)}s", flush=True)
 
 
 def resolve_pulled_name(base: str, model: dict) -> str:
