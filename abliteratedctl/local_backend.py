@@ -240,6 +240,24 @@ def create_alias(cfg: dict, model: dict, context: int, pulled: str, alias: str, 
     print(f"Created {alias}", flush=True)
 
 
+def detect_local_vram_gb() -> float | None:
+    try:
+        result = subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        if result.returncode != 0:
+            return None
+        totals = [float(line.strip()) for line in result.stdout.splitlines() if line.strip()]
+        if not totals:
+            return None
+        return sum(totals) / 1024.0
+    except Exception:
+        return None
+
+
 def warn_if_spilled(base: str) -> None:
     code, body = http_json(base + "/api/ps", timeout=30)
     if code != 200 or not isinstance(body, dict):
@@ -275,6 +293,14 @@ def cmd_start(cfg: dict, args) -> int:
         use_mtp = bool(model.get("prefer_mtp"))
     if use_mtp and not model.get("supports_mtp"):
         warn(f"model '{model['key']}' has no MTP alias")
+        return 1
+    vram = detect_local_vram_gb()
+    min_vram = model.get("min_vram_gb")
+    if vram is not None and min_vram and vram + 0.5 < float(min_vram) and not getattr(args, "allow_partial", False):
+        warn(
+            f"model '{model['key']}' needs at least about {min_vram}GB VRAM; detected {vram:.1f}GB. "
+            "Choose a smaller model or pass --allow-partial to run with CPU offload."
+        )
         return 1
     alias = model["ollama_alias"]
     alias_mtp = model.get("ollama_alias_mtp") if model.get("supports_mtp") else None

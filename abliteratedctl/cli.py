@@ -209,6 +209,7 @@ def build_parser() -> argparse.ArgumentParser:
     mtp.add_argument("--mtp", dest="mtp", action="store_true", default=None)
     mtp.add_argument("--no-mtp", dest="mtp", action="store_false", default=None)
     p_start.add_argument("--replace", action="store_true", help="cancel an active Kaggle session with a different config first")
+    p_start.add_argument("--allow-partial", action="store_true", help="allow local models below the recommended VRAM with CPU offload")
     p_start.add_argument("--wait", action="store_true", help="wait for Kaggle READY in the foreground")
     p_start.add_argument("--wait-limit", type=int, default=None)
     p_start.set_defaults(func=cmd_start)
