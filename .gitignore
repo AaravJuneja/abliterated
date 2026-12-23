@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.qwen38ctl/
+.abliteratedctl/
+kaggle/qwen38_server.ipynb
+*.tmp
+.DS_Store
