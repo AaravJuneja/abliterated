@@ -2,7 +2,9 @@ import json
 import os
 import tempfile
 import unittest
+from argparse import Namespace
 from pathlib import Path
+from unittest.mock import patch
 
 from abliteratedctl import catalog
 from abliteratedctl.notebook_template import build_notebook
@@ -11,6 +13,8 @@ from abliteratedctl.opencode_config import (
     render_provider_block,
     replace_provider_in_text,
 )
+from abliteratedctl.time_limits import resolve_time_limits, validate_limit
+from abliteratedctl.util import DEFAULT_CONFIG, KAGGLE_MAX_SESSION_SECONDS, format_duration, parse_duration
 
 
 class CatalogTests(unittest.TestCase):
@@ -130,6 +134,91 @@ class OpenCodeConfigTests(unittest.TestCase):
         self.assertIn("local", data["providers"])
         self.assertIn("other", data["providers"])
         self.assertEqual(data["providers"]["local"]["settings"]["apiKey"], "ollama")
+
+
+class TimeLimitTests(unittest.TestCase):
+    def test_parse_and_format_duration(self):
+        self.assertEqual(parse_duration("12h"), 43200)
+        self.assertEqual(parse_duration("11h45m"), 42300)
+        self.assertEqual(parse_duration("30m"), 1800)
+        self.assertEqual(parse_duration("1h30m"), 5400)
+        self.assertEqual(parse_duration("1800"), 1800)
+        self.assertEqual(format_duration(42300), "11h45m")
+        self.assertEqual(format_duration(1800), "30m")
+        with self.assertRaises(ValueError):
+            parse_duration("soon")
+        with self.assertRaises(ValueError):
+            parse_duration("0")
+
+    def test_default_limits_match_kaggle_caps(self):
+        kcfg = DEFAULT_CONFIG["kaggle"]
+        self.assertEqual(kcfg["timeout_seconds"], KAGGLE_MAX_SESSION_SECONDS)
+        self.assertLess(kcfg["max_runtime_seconds"], kcfg["timeout_seconds"])
+        self.assertEqual(kcfg["idle_limit_seconds"], 1800)
+        self.assertEqual(kcfg["scheduler_timeout_seconds"], 7200)
+        self.assertEqual(DEFAULT_CONFIG["local"]["load_timeout_seconds"], 1200)
+
+    def test_validate_limit_rejects_above_kaggle_cap_and_timeout(self):
+        self.assertIsNotNone(validate_limit("timeout_seconds", 43201, {}))
+        self.assertIsNotNone(validate_limit("max_runtime_seconds", 40000, {"timeout_seconds": 36000}))
+        self.assertIsNone(validate_limit("max_runtime_seconds", 42300, {"timeout_seconds": 43200}))
+
+    def test_resolve_noninteractive_updates_config(self):
+        cfg = json.loads(json.dumps(DEFAULT_CONFIG))
+        args = Namespace(
+            kernel_timeout="6h",
+            max_runtime="5h30m",
+            idle_limit="45m",
+            scheduler_timeout="30m",
+            load_timeout=None,
+            no_input=True,
+        )
+        with patch("abliteratedctl.time_limits.save_config") as save:
+            self.assertTrue(resolve_time_limits(cfg, "kaggle", args))
+            save.assert_called_once()
+        self.assertEqual(cfg["kaggle"]["timeout_seconds"], 21600)
+        self.assertEqual(cfg["kaggle"]["max_runtime_seconds"], 19800)
+        self.assertEqual(cfg["kaggle"]["idle_limit_seconds"], 2700)
+        self.assertEqual(cfg["kaggle"]["scheduler_timeout_seconds"], 1800)
+
+    def test_resolve_rejects_invalid_override(self):
+        cfg = json.loads(json.dumps(DEFAULT_CONFIG))
+        args = Namespace(
+            kernel_timeout="13h",
+            max_runtime=None,
+            idle_limit=None,
+            scheduler_timeout=None,
+            load_timeout=None,
+            no_input=True,
+        )
+        with patch("abliteratedctl.time_limits.save_config") as save:
+            self.assertFalse(resolve_time_limits(cfg, "kaggle", args))
+            save.assert_not_called()
+
+    def test_resolve_prompts_for_every_kaggle_limit_on_tty(self):
+        cfg = json.loads(json.dumps(DEFAULT_CONFIG))
+        args = Namespace(
+            kernel_timeout=None,
+            max_runtime=None,
+            idle_limit=None,
+            scheduler_timeout=None,
+            load_timeout=None,
+            no_input=False,
+        )
+        class Tty:
+            def isatty(self):
+                return True
+        with (
+            patch("abliteratedctl.time_limits.sys.stdin", Tty()),
+            patch("builtins.input", side_effect=["6h", "5h30m", "45m", "30m"]),
+            patch("abliteratedctl.time_limits.save_config") as save,
+        ):
+            self.assertTrue(resolve_time_limits(cfg, "kaggle", args))
+            save.assert_called_once()
+        self.assertEqual(cfg["kaggle"]["timeout_seconds"], 21600)
+        self.assertEqual(cfg["kaggle"]["max_runtime_seconds"], 19800)
+        self.assertEqual(cfg["kaggle"]["idle_limit_seconds"], 2700)
+        self.assertEqual(cfg["kaggle"]["scheduler_timeout_seconds"], 1800)
 
 
 if __name__ == "__main__":

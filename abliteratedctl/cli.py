@@ -212,6 +212,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_start.add_argument("--allow-partial", action="store_true", help="allow local models below the recommended VRAM with CPU offload")
     p_start.add_argument("--wait", action="store_true", help="wait for Kaggle READY in the foreground")
     p_start.add_argument("--wait-limit", type=int, default=None)
+    p_start.add_argument("--kernel-timeout", metavar="DURATION", help="Kaggle kernel timeout, max 12h (default 12h)")
+    p_start.add_argument("--max-runtime", metavar="DURATION", help="graceful notebook max runtime (default 11h45m)")
+    p_start.add_argument("--idle-limit", metavar="DURATION", help="notebook idle shutdown (default 30m)")
+    p_start.add_argument("--scheduler-timeout", metavar="DURATION", help="queue and setup wait limit (default 2h)")
+    p_start.add_argument("--load-timeout", metavar="DURATION", help="local model load timeout (default 20m)")
+    p_start.add_argument("--no-input", "--yes", dest="no_input", action="store_true", help="accept configured or default time limits without prompting")
     p_start.set_defaults(func=cmd_start)
 
     p_stop = sub.add_parser("stop", help="stop the active backend session")

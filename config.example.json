@@ -11,9 +11,9 @@
     "slug": null,
     "kernel_title": "Abliterated API",
     "accelerator": "NvidiaTeslaT4",
-    "timeout_seconds": 21600,
+    "timeout_seconds": 43200,
     "idle_limit_seconds": 1800,
-    "max_runtime_seconds": 21600,
+    "max_runtime_seconds": 42300,
     "workdir": null,
     "scheduler_timeout_seconds": 7200
   },

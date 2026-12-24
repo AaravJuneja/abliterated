@@ -16,6 +16,7 @@ from pathlib import Path
 from . import catalog
 from .notebook_template import build_notebook
 from .opencode_config import configure_provider, provider_base_url, remove_provider
+from .time_limits import resolve_time_limits
 from .util import (
     DATA_DIR,
     STATE_DIR,
@@ -126,7 +127,7 @@ def write_kaggle_files(
         alias_mtp=alias_mtp,
         use_mtp=use_mtp,
         idle_limit=int(kcfg.get("idle_limit_seconds", 1800)),
-        max_runtime=int(kcfg.get("max_runtime_seconds", 21600)),
+        max_runtime=int(kcfg.get("max_runtime_seconds", 42300)),
         proxy_port=8080,
     )
     code_file = "qwen38_server.ipynb"
@@ -227,11 +228,20 @@ def cmd_start(cfg: dict, args) -> int:
             print(f"Kernel is already active and ready: {status}")
             print(f"Configured at {state.get('provider_url') or state.get('tunnel_url')}")
             return 0
+        if same and not getattr(args, "replace", False):
+            print(f"Kernel is already active: {status}")
+            save_state(backend="kaggle", status=status, slug=slug)
+            if getattr(args, "wait", False):
+                return cmd_watch(cfg, args)
+            ensure_watcher()
+            return 0
         if not getattr(args, "replace", False):
             warn(
                 f"Kaggle kernel {slug} is active ({status}) with a different configuration. "
                 "Use --replace to cancel it first, or stop then start."
             )
+            return 1
+        if not resolve_time_limits(cfg, "kaggle", args):
             return 1
         print("Cancelling the current Kaggle session before switching configuration...")
         res = cancel_via_browser(cfg, dry_run=False)
@@ -250,6 +260,8 @@ def cmd_start(cfg: dict, args) -> int:
         if is_active(status):
             warn(f"kernel still reports {status} after cancel")
             return 1
+    elif not resolve_time_limits(cfg, "kaggle", args):
+        return 1
 
     token = ensure_token(cfg)
     workdir = write_kaggle_files(
@@ -272,7 +284,7 @@ def cmd_start(cfg: dict, args) -> int:
         "--accelerator",
         kcfg.get("accelerator", "NvidiaTeslaT4"),
         "--timeout",
-        str(int(kcfg.get("timeout_seconds", 21600))),
+        str(int(kcfg.get("timeout_seconds", 43200))),
     ]
     result = run(cmd, timeout=180)
     print((result.stdout + result.stderr).strip(), flush=True)
@@ -356,10 +368,15 @@ def find_legacy_tunnel_url() -> str | None:
 def cmd_watch(cfg: dict, args) -> int:
     state = load_state("kaggle")
     wait_limit = getattr(args, "wait_limit", None) or int((cfg.get("kaggle") or {}).get("scheduler_timeout_seconds", 7200))
+    slug = state.get("slug")
     try:
-        slug = state.get("slug") or resolve_kaggle_slug(cfg)
+        slug = resolve_kaggle_slug(cfg) or slug
     except RuntimeError as exc:
-        warn(str(exc))
+        if not slug:
+            warn(str(exc))
+            return 1
+    if not slug:
+        warn("no Kaggle slug configured")
         return 1
     start = time.time()
     last_status: str | None = None
@@ -439,10 +456,11 @@ def cmd_status(cfg: dict, args) -> int:
     if backend != "kaggle":
         warn("status for local backend is handled by local backend")
         return 1
+    slug = state.get("slug")
     try:
-        slug = state.get("slug") or resolve_kaggle_slug(cfg)
+        slug = resolve_kaggle_slug(cfg) or slug
     except RuntimeError:
-        slug = None
+        pass
     status = kaggle_status(slug) if slug else None
     url = state.get("tunnel_url") or find_legacy_tunnel_url() or ""
     base_url = provider_base_url(cfg, "kaggle")
@@ -513,10 +531,15 @@ def cmd_logs(cfg: dict, args) -> int:
             content = path.read_text(errors="replace").splitlines()
             print("\n".join(content[-lines:]))
             return 0
+    slug = load_state("kaggle").get("slug")
     try:
-        slug = load_state("kaggle").get("slug") or resolve_kaggle_slug(cfg)
+        slug = resolve_kaggle_slug(cfg) or slug
     except RuntimeError as exc:
-        warn(str(exc))
+        if not slug:
+            warn(str(exc))
+            return 1
+    if not slug:
+        warn("no Kaggle slug configured")
         return 1
     result = run(["kaggle", "kernels", "logs", slug], timeout=120)
     content = (result.stdout + result.stderr).splitlines()
@@ -565,10 +588,12 @@ def close_brave_started_by_tool() -> None:
 
 
 def cancel_via_browser(cfg: dict, dry_run: bool = False) -> dict:
+    slug = load_state("kaggle").get("slug")
     try:
-        slug = load_state("kaggle").get("slug") or resolve_kaggle_slug(cfg)
+        slug = resolve_kaggle_slug(cfg) or slug
     except RuntimeError as exc:
-        return {"error": str(exc)}
+        if not slug:
+            return {"error": str(exc)}
     author, kernel_slug = parse_slug(slug)
     connected, started_browser = ensure_browse_connected()
     if not connected:

@@ -75,7 +75,7 @@ MODEL_REF = CFG["ollama_ref"]
 OLLAMA_URL = "http://127.0.0.1:11434"
 PROXY_PORT = int(CFG.get("proxy_port", 8080))
 IDLE_LIMIT = int(CFG.get("idle_limit", 1800))
-MAX_RUNTIME = int(CFG.get("max_runtime", 21600))
+MAX_RUNTIME = int(CFG.get("max_runtime", 42300))
 COMMON_ENV = dict(CFG.get("common_env") or {})
 ENGINE_ENV = dict((CFG.get("engine") or {}).get("env") or {})
 FALLBACK_ENV = (CFG.get("engine") or {}).get("fallback_env")
@@ -604,7 +604,7 @@ while True:
 '''
 
 
-def notebook_config_for_kaggle(model: dict, *, context: int, alias: str, alias_mtp: str | None, use_mtp: bool, idle_limit: int = 1800, max_runtime: int = 21600, proxy_port: int = 8080) -> dict:
+def notebook_config_for_kaggle(model: dict, *, context: int, alias: str, alias_mtp: str | None, use_mtp: bool, idle_limit: int = 1800, max_runtime: int = 42300, proxy_port: int = 8080) -> dict:
     engine = dict((model.get("engine") or {}).get("kaggle") or {})
     if not engine:
         raise ValueError(f"model {model['key']} has no Kaggle engine configuration")
@@ -656,7 +656,7 @@ Serves `{model['ollama_ref']}` through Ollama behind a bearer-token proxy and an
 """
 
 
-def build_notebook(model: dict, *, token: str, context: int, alias: str, alias_mtp: str | None, use_mtp: bool, idle_limit: int = 1800, max_runtime: int = 21600, proxy_port: int = 8080) -> dict:
+def build_notebook(model: dict, *, token: str, context: int, alias: str, alias_mtp: str | None, use_mtp: bool, idle_limit: int = 1800, max_runtime: int = 42300, proxy_port: int = 8080) -> dict:
     cfg = notebook_config_for_kaggle(
         model,
         context=context,

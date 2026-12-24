@@ -13,6 +13,7 @@ from typing import Any
 
 APP_NAME = "abliteratedctl"
 DEFAULT_MODEL = "qwen38-27b-abliterated"
+KAGGLE_MAX_SESSION_SECONDS = 43200
 
 CONFIG_DIR = Path(os.environ.get("ABLITERATED_CONFIG_DIR", Path.home() / ".config" / APP_NAME))
 STATE_DIR = Path(os.environ.get("ABLITERATED_STATE_DIR", Path.home() / ".local" / "state" / APP_NAME))
@@ -33,9 +34,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "slug": None,
         "kernel_title": "Abliterated API",
         "accelerator": "NvidiaTeslaT4",
-        "timeout_seconds": 21600,
+        "timeout_seconds": KAGGLE_MAX_SESSION_SECONDS,
         "idle_limit_seconds": 1800,
-        "max_runtime_seconds": 21600,
+        "max_runtime_seconds": 42300,
         "workdir": None,
         "scheduler_timeout_seconds": 7200,
     },
@@ -52,6 +53,40 @@ DEFAULT_CONFIG: dict[str, Any] = {
 
 def iso_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def parse_duration(value: str) -> int:
+    text = str(value).strip().lower().replace(" ", "")
+    if re.fullmatch(r"\d+", text):
+        seconds = int(text)
+        if seconds <= 0:
+            raise ValueError("duration must be greater than 0")
+        return seconds
+    tokens = re.findall(r"(\d+(?:\.\d+)?)([hms])", text)
+    if not tokens or "".join(f"{number}{unit}" for number, unit in tokens) != text:
+        raise ValueError(f"invalid duration {value!r}")
+    units = {"h": 3600, "m": 60, "s": 1}
+    total = sum(float(number) * units[unit] for number, unit in tokens)
+    seconds = int(round(total))
+    if seconds <= 0:
+        raise ValueError("duration must be greater than 0")
+    return seconds
+
+
+def format_duration(seconds: int) -> str:
+    seconds = int(seconds)
+    if seconds < 0:
+        return str(seconds)
+    hours, remainder = divmod(seconds, 3600)
+    minutes, secs = divmod(remainder, 60)
+    parts = []
+    if hours:
+        parts.append(f"{hours}h")
+    if minutes:
+        parts.append(f"{minutes}m")
+    if secs or not parts:
+        parts.append(f"{secs}s")
+    return "".join(parts)
 
 
 def expand_path(value: str | os.PathLike) -> Path:
@@ -231,7 +266,7 @@ def resolve_kaggle_slug(cfg: dict) -> str:
             "Could not determine Kaggle kernel slug. Set kaggle.slug in "
             f"{CONFIG_FILE} or set ABLITERATED_KAGGLE_SLUG=user/kernel."
         )
-    return f"{username}/qwen38-abliterated-api"
+    return f"{username}/abliterated-api"
 
 
 def parse_slug(slug: str) -> tuple[str, str]:

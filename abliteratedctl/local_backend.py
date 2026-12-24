@@ -12,6 +12,7 @@ from pathlib import Path
 
 from . import catalog
 from .opencode_config import configure_provider, provider_base_url, remove_provider
+from .time_limits import resolve_time_limits
 from .util import (
     STATE_DIR,
     expand_path,
@@ -301,6 +302,8 @@ def cmd_start(cfg: dict, args) -> int:
             f"model '{model['key']}' needs at least about {min_vram}GB VRAM; detected {vram:.1f}GB. "
             "Choose a smaller model or pass --allow-partial to run with CPU offload."
         )
+        return 1
+    if not resolve_time_limits(cfg, "local", args):
         return 1
     alias = model["ollama_alias"]
     alias_mtp = model.get("ollama_alias_mtp") if model.get("supports_mtp") else None

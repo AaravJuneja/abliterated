@@ -122,7 +122,7 @@ The default local model list includes small to medium models that fit 4GB to 24G
 | Command | Purpose |
 | --- | --- |
 | `models [--json]` | List catalog models, sizes, contexts, backends, and best use cases. |
-| `start [MODEL] [--backend kaggle|local] [--context N] [--mtp|--no-mtp] [--replace] [--wait]` | Start or switch the active model. Kaggle is the default backend. |
+| `start [MODEL] [--backend kaggle|local] [--context N] [--mtp|--no-mtp] [--replace] [--wait] [time-limit flags] [--no-input]` | Start or switch the active model. Kaggle is the default backend. Prompts for time limits on a terminal unless `--no-input` is passed. |
 | `stop [--backend kaggle|local] [--dry-run]` | Stop the active session and remove its OpenCode provider. |
 | `status [--backend kaggle|local]` | Show process or kernel state, model, context, tunnel or base URL, provider, and health. |
 | `sync [URL] [--backend kaggle|local]` | Re-check the endpoint and rewrite the OpenCode provider block. |
@@ -145,6 +145,20 @@ Useful environment variables:
 - `ABLITERATED_CONFIG_DIR`, `ABLITERATED_STATE_DIR`, `ABLITERATED_DATA_DIR`: override XDG paths.
 
 The Kaggle token file defaults to `~/.config/opencode/kaggle-token`. Do not commit token files, generated notebooks, or state directories. The generated notebook contains the bearer token and is written under `~/.local/share/abliteratedctl/kaggle/` by default.
+
+## Time limits
+
+On an interactive terminal, `start` asks for every time limit that applies to the chosen backend. Suggested defaults come from [Kaggle Notebooks limits](https://www.kaggle.com/docs/notebooks), [Kaggle GPU quota guidance](https://www.kaggle.com/docs/efficient-gpu-usage), the [15 December 2026 Kaggle queue update](https://www.kaggle.com/discussions/product-feedback/766456), and [Ollama's load timeout defaults](https://github.com/ollama/ollama/blob/main/envconfig/config.go):
+
+| Limit | Config key | Suggested | Why and when to adjust |
+| --- | --- | --- | --- |
+| Kaggle kernel timeout | `kaggle.timeout_seconds` | `12h` (43200s) | Kaggle allows up to 12 hours execution time for CPU and GPU sessions, and 9 hours for TPU sessions. Use a shorter value for shorter jobs. |
+| Notebook max runtime | `kaggle.max_runtime_seconds` | `11h45m` (42300s) | Exits the notebook loop cleanly 15 minutes before Kaggle's hard 12-hour cap. Must not exceed the kernel timeout. |
+| Idle shutdown | `kaggle.idle_limit_seconds` | `30m` (1800s) | This is the tool's own no-request timer, separate from Kaggle's editing idle limit. Kaggle's docs list a 20-minute editing idle timeout while its GPU guidance warns interactive sessions can stay active until a 60-minute idle timeout. A 30-minute default releases the GPU during gaps before the 60-minute window; lower it to 15 to 20 minutes if conserving the roughly 30-hour weekly GPU quota matters more than avoiding cold starts. |
+| Queue/setup wait limit | `kaggle.scheduler_timeout_seconds` | `2h` (7200s) | Covers queue time, model download, and warmup. Kaggle warns that free GPUs can queue during busy periods, and its December 2026 update notes API runs may sit in `QUEUED` without a banner. Raise it to `4h` during heavy queue periods. |
+| Model load timeout | `local.load_timeout_seconds` | `20m` (1200s) | Local warmup waits this long for the first response. Ollama's `OLLAMA_LOAD_TIMEOUT` defaults to 5 minutes of stall detection, which is tighter than a large cold local load often needs; 20 minutes gives headroom, then fails clearly. |
+
+Answers accept seconds or durations such as `12h`, `30m`, or `1h30m`; Enter keeps the suggested value. Choices are saved to the config file. Pass `--kernel-timeout`, `--max-runtime`, `--idle-limit`, `--scheduler-timeout`, or `--load-timeout` to set a limit directly, and `--no-input` to accept config or defaults without prompting. Non-interactive runs never prompt. Kaggle rejects kernel timeouts above 12 hours, and max runtime cannot exceed the kernel timeout.
 
 ## OpenCode reasoning variants
 
@@ -240,6 +254,11 @@ For writing, research, quick Q&A, roleplay, or other non-agentic work that needs
 
 These sources back the engine and provider choices used by `abliteratedctl`:
 
+- Kaggle Notebooks session limit, idle timeout, and queue behavior: https://www.kaggle.com/docs/notebooks
+- Kaggle weekly GPU quota and 60-minute interactive idle guidance: https://www.kaggle.com/docs/efficient-gpu-usage
+- Kaggle queue update, 15 December 2026: https://www.kaggle.com/discussions/product-feedback/766456
+- Kaggle CLI kernel timeout behavior: https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels.md
+- Ollama load timeout default: https://github.com/ollama/ollama/blob/main/envconfig/config.go
 - OpenTunnel architecture and latency: https://github.com/anomalyco/opentunnel/blob/master/docs/server.md and https://github.com/anomalyco/opentunnel/issues/114
 - OpenTunnel custom CA support: https://github.com/anomalyco/opentunnel/blob/master/crates/opentunnel/README.md
 - Ollama OpenAI compatibility and reasoning fields: https://docs.ollama.com/api/openai-compatibility
