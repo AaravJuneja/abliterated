@@ -24,6 +24,7 @@ from .util import (
     info,
     iso_now,
     load_state,
+    parse_duration,
     parse_slug,
     resolve_kaggle_slug,
     run,
@@ -448,6 +449,82 @@ def cmd_watch(cfg: dict, args) -> int:
     if log_handle:
         log_handle.close()
     return 0
+
+
+def tail_text(path: Path, lines: int = 20) -> str:
+    try:
+        content = path.read_text(errors="replace").splitlines()
+    except FileNotFoundError:
+        return ""
+    return "\n".join(content[-lines:])
+
+
+def cmd_track(cfg: dict, args) -> int:
+    interval = max(1, int(getattr(args, "interval", 10) or 10))
+    timeout_arg = getattr(args, "timeout", None)
+    limit = None
+    if timeout_arg is not None:
+        try:
+            limit = parse_duration(str(timeout_arg))
+        except ValueError as exc:
+            warn(f"invalid --timeout: {exc}")
+            return 1
+    started = time.time()
+    last_snapshot = None
+    last_heartbeat = 0.0
+    print(f"[{time.strftime('%H:%M:%SZ', time.gmtime())}] tracker started interval={interval}s", flush=True)
+
+    while True:
+        state = load_state("kaggle")
+        status = state.get("status")
+        ready = bool(state.get("ready"))
+        tunnel = state.get("tunnel_url")
+        provider_url = state.get("provider_url")
+        pid = watcher_pid()
+        alive = pid is not None
+        snapshot = (status, ready, tunnel, provider_url, pid, alive)
+        stamp = time.strftime("%H:%M:%SZ", time.gmtime())
+
+        if ready and tunnel and provider_url:
+            print(f"[{stamp}] READY tunnel={tunnel} provider_url={provider_url}", flush=True)
+            return 0
+
+        if snapshot != last_snapshot:
+            print(
+                f"[{stamp}] status={status} ready={ready} tunnel={'set' if tunnel else 'none'} "
+                f"watcher_pid={pid or 'none'} alive={alive}",
+                flush=True,
+            )
+            last_snapshot = snapshot
+
+        if status in TERMINAL_STATUSES or status == "ERROR":
+            print(f"[{stamp}] FAILURE terminal status={status}", flush=True)
+            log = tail_text(WATCH_LOG)
+            if log:
+                print("--- watcher log ---", flush=True)
+                print(log, flush=True)
+            return 1
+
+        if not alive:
+            print(f"[{stamp}] FAILURE watcher pid={pid or 'missing'} is not running", flush=True)
+            log = tail_text(WATCH_LOG)
+            if log:
+                print("--- watcher log ---", flush=True)
+                print(log, flush=True)
+            return 1
+
+        now = time.time()
+        if now - last_heartbeat >= 300:
+            print(
+                f"[{stamp}] heartbeat elapsed={int(now - started)}s status={status} "
+                f"watcher_pid={pid} alive={alive}",
+                flush=True,
+            )
+            last_heartbeat = now
+        if limit is not None and now - started >= limit:
+            print(f"[{stamp}] tracker timeout after {limit}s", flush=True)
+            return 1
+        time.sleep(interval)
 
 
 def cmd_status(cfg: dict, args) -> int:

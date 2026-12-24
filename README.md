@@ -14,6 +14,7 @@ Model comparison and best-use-case picks: [docs/MODEL_CARD.md](docs/MODEL_CARD.m
 - OpenCode provider management for `kaggle` and `local` providers with model-specific tools, vision, thinking, and variants.
 - `bench` command that audits prefill speed, decode speed, first-token latency, and streaming chunk gaps.
 - Automatic OpenTunnel setup, bearer-token auth proxy, idle auto-stop, and browser-backed Kaggle session cancel.
+- Detached Kaggle watcher plus a `track` command for monitored shells that exits on READY or failure.
 - Config file and environment overrides for Kaggle slug, model, backend, ports, and OpenCode paths.
 
 ## Install
@@ -128,6 +129,7 @@ The default local model list includes small to medium models that fit 4GB to 24G
 | `sync [URL] [--backend kaggle|local]` | Re-check the endpoint and rewrite the OpenCode provider block. |
 | `logs [-n N] [--backend kaggle|local]` | Show recent watcher, kernel, or local Ollama logs. |
 | `wait [--wait-limit N]` | Watch an active Kaggle session and configure OpenCode on READY. |
+| `track [--interval SECONDS] [--timeout DURATION]` | Follow the detached Kaggle watcher; exit 0 on READY with provider sync, or non-zero if the watcher dies, the kernel errors, or tracking times out. |
 | `bench [--backend kaggle|local] [--tokens N] [--fast] [--json]` | Measure prefill, decode, first-token latency, and streaming gaps. |
 | `engine-restart --env KEY=VALUE` | Restart Ollama on Kaggle with whitelisted engine overrides through the authenticated admin endpoint. |
 | `init [--force]` | Write the config file. |
@@ -159,6 +161,20 @@ On an interactive terminal, `start` asks for every time limit that applies to th
 | Model load timeout | `local.load_timeout_seconds` | `20m` (1200s) | Local warmup waits this long for the first response. Ollama's `OLLAMA_LOAD_TIMEOUT` defaults to 5 minutes of stall detection, which is tighter than a large cold local load often needs; 20 minutes gives headroom, then fails clearly. |
 
 Answers accept seconds or durations such as `12h`, `30m`, or `1h30m`; Enter keeps the suggested value. Choices are saved to the config file. Pass `--kernel-timeout`, `--max-runtime`, `--idle-limit`, `--scheduler-timeout`, or `--load-timeout` to set a limit directly, and `--no-input` to accept config or defaults without prompting. Non-interactive runs never prompt. Kaggle rejects kernel timeouts above 12 hours, and max runtime cannot exceed the kernel timeout.
+
+## Monitoring and recovery
+
+On Kaggle, `start` pushes the generated notebook and launches a detached watcher (`python3 -m abliteratedctl _watch`). The watcher polls Kaggle, streams kernel logs, writes the OpenCode `kaggle` provider on READY, and records runtime state under `~/.local/state/abliteratedctl/` (`state.json`, `kaggle_watch.pid`, `kaggle_watch.log`, and `kaggle_kernel.log`).
+
+To keep a visible monitor in a terminal or monitored background shell, run:
+
+```sh
+abliteratedctl track
+```
+
+`track` polls state every 10 seconds by default (`--interval` to change), prints status changes, and emits a heartbeat every 5 minutes. It exits 0 only when `READY` state includes both `tunnel_url` and `provider_url`, so a provider-sync failure cannot look like success. It exits non-zero if the watcher is no longer running, the kernel reaches `ERROR` or another terminal status, or `--timeout` expires. Running `track` in a tracked background shell therefore turns watcher failures into a visible notification.
+
+The local backend starts synchronously and does not need `track`. Runtime state and logs stay outside the repository; the tracker code is part of `abliteratedctl` and ships with the package.
 
 ## OpenCode reasoning variants
 

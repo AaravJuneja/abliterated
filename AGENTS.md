@@ -6,7 +6,7 @@ Serve abliterated models on Kaggle 2x Tesla T4 or a local PC through Ollama, the
 
 - `abliteratedctl/catalog.py`: model registry. Each model has its Ollama ref and alias, renderer, parser, sampler params, context defaults, capabilities, variants, backend support, engine env, best-use tags, and source URLs.
 - `abliteratedctl/notebook_template.py`: generates the Kaggle notebook for a selected model and engine. Setup prefers `uv pip install --system` and falls back to pip only if uv cannot be installed.
-- `abliteratedctl/kaggle_backend.py`: push, watch, sync, status, logs, and browser-backed session cancel for Kaggle.
+- `abliteratedctl/kaggle_backend.py`: push, watcher, tracker, sync, status, logs, and browser-backed session cancel for Kaggle.
 - `abliteratedctl/local_backend.py`: dedicated local Ollama server on port 11435, model pull and alias creation, warmup, VRAM spill warning, and local provider sync.
 - `abliteratedctl/opencode_config.py`: lossless provider block replace and remove in `~/.config/opencode/opencode.json`, plus non-fatal `opencode reload`.
 - `abliteratedctl/bench.py`: prefill, decode, first-token, and streaming-gap audit against the active endpoint.

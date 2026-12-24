@@ -245,6 +245,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_wait.add_argument("--backend", choices=["kaggle", "local"], default=None)
     p_wait.set_defaults(func=cmd_wait)
 
+    p_track = sub.add_parser("track", help="follow the Kaggle watcher and exit on READY or failure")
+    p_track.add_argument("--interval", type=int, default=10, metavar="SECONDS", help="state poll interval (default 10s)")
+    p_track.add_argument("--timeout", metavar="DURATION", default=None, help="stop tracking after this duration")
+    p_track.set_defaults(func=lambda cfg, args: kaggle_backend.cmd_track(cfg, args))
+
     p_bench = sub.add_parser("bench", help="audit prefill, decode, and streaming speed")
     p_bench.add_argument("--backend", choices=["kaggle", "local"], default=None)
     p_bench.add_argument("--model", default=None)

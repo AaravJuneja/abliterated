@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from abliteratedctl import catalog
+from abliteratedctl.kaggle_backend import cmd_track
 from abliteratedctl.notebook_template import build_notebook
 from abliteratedctl.opencode_config import (
     remove_provider_from_text,
@@ -219,6 +220,79 @@ class TimeLimitTests(unittest.TestCase):
         self.assertEqual(cfg["kaggle"]["max_runtime_seconds"], 19800)
         self.assertEqual(cfg["kaggle"]["idle_limit_seconds"], 2700)
         self.assertEqual(cfg["kaggle"]["scheduler_timeout_seconds"], 1800)
+
+
+class TrackerTests(unittest.TestCase):
+    def test_track_exits_ready_after_provider_sync(self):
+        state = {
+            "status": "READY",
+            "ready": True,
+            "tunnel_url": "https://example.opentunnel.xyz",
+            "provider_url": "https://example.opentunnel.xyz/v1",
+        }
+        with (
+            patch("abliteratedctl.kaggle_backend.load_state", return_value=state),
+            patch("abliteratedctl.kaggle_backend.watcher_pid", return_value=None),
+            patch("abliteratedctl.kaggle_backend.time.sleep") as sleep,
+            patch("builtins.print") as printed,
+        ):
+            rc = cmd_track({}, Namespace(interval=1, timeout=None))
+            sleep.assert_not_called()
+        output = "\n".join(str(call.args[0]) for call in printed.call_args_list if call.args)
+        self.assertEqual(rc, 0)
+        self.assertIn("READY tunnel=https://example.opentunnel.xyz", output)
+
+    def test_track_waits_until_ready(self):
+        queued = {"status": "QUEUED", "ready": False, "tunnel_url": None, "provider_url": None}
+        ready = {
+            "status": "READY",
+            "ready": True,
+            "tunnel_url": "https://example.opentunnel.xyz",
+            "provider_url": "https://example.opentunnel.xyz/v1",
+        }
+        with (
+            patch("abliteratedctl.kaggle_backend.load_state", side_effect=[queued, ready]),
+            patch("abliteratedctl.kaggle_backend.watcher_pid", return_value=123),
+            patch("abliteratedctl.kaggle_backend.time.sleep") as sleep,
+            patch("builtins.print"),
+        ):
+            rc = cmd_track({}, Namespace(interval=2, timeout=None))
+            sleep.assert_called_once_with(2)
+        self.assertEqual(rc, 0)
+
+    def test_track_fails_when_watcher_dies(self):
+        queued = {"status": "QUEUED", "ready": False, "tunnel_url": None, "provider_url": None}
+        with (
+            patch("abliteratedctl.kaggle_backend.load_state", return_value=queued),
+            patch("abliteratedctl.kaggle_backend.watcher_pid", return_value=None),
+            patch("abliteratedctl.kaggle_backend.tail_text", return_value="watch log tail"),
+            patch("builtins.print") as printed,
+        ):
+            rc = cmd_track({}, Namespace(interval=1, timeout=None))
+        output = "\n".join(str(call.args[0]) for call in printed.call_args_list if call.args)
+        self.assertEqual(rc, 1)
+        self.assertIn("FAILURE watcher pid=missing is not running", output)
+        self.assertIn("watch log tail", output)
+
+    def test_track_fails_on_terminal_status(self):
+        failed = {"status": "ERROR", "ready": False, "tunnel_url": None, "provider_url": None}
+        with (
+            patch("abliteratedctl.kaggle_backend.load_state", return_value=failed),
+            patch("abliteratedctl.kaggle_backend.watcher_pid", return_value=123),
+            patch("abliteratedctl.kaggle_backend.tail_text", return_value=""),
+            patch("builtins.print") as printed,
+        ):
+            rc = cmd_track({}, Namespace(interval=1, timeout=None))
+        output = "\n".join(str(call.args[0]) for call in printed.call_args_list if call.args)
+        self.assertEqual(rc, 1)
+        self.assertIn("FAILURE terminal status=ERROR", output)
+
+    def test_track_rejects_invalid_timeout(self):
+        with patch("builtins.print") as printed:
+            rc = cmd_track({}, Namespace(interval=1, timeout="soon"))
+        output = "\n".join(str(call.args[0]) for call in printed.call_args_list if call.args)
+        self.assertEqual(rc, 1)
+        self.assertIn("invalid --timeout", output)
 
 
 if __name__ == "__main__":
